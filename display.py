@@ -9,7 +9,7 @@ import requests
 from datetime import datetime
 from PIL import Image, ImageDraw, ImageFont
 
-DISPLAY_DIR = os.path.expanduser("~/Images")
+DISPLAY_DIR = os.path.expanduser("~/SafeLinkDisplay/Images")
 SLIDES_DIR = "/tmp/safelink_slides"
 
 WIDTH = 1920
