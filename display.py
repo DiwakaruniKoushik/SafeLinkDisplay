@@ -9,7 +9,7 @@ import requests
 from datetime import datetime
 from PIL import Image, ImageDraw, ImageFont
 
-DISPLAY_DIR = os.path.expanduser("~/display")
+DISPLAY_DIR = os.path.expanduser("~/Images")
 SLIDES_DIR = "/tmp/safelink_slides"
 
 WIDTH = 1920
@@ -22,11 +22,19 @@ WEATHER_SECONDS = 15
 LAT = 47.6062
 LON = -122.3321
 
-FONT_DIR = "/usr/share/fonts/truetype/dejavu"
+if os.name == "nt":
+    FONT_DIR = r"C:\Windows\Fonts"
+else:
+    FONT_DIR = "/usr/share/fonts/truetype/dejavu"
 
 
 def font(size, bold=False):
-    name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
+
+    name = "arialbd.ttf" if bold else "arial.ttf"
+
+    if os.name != "nt":
+        name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
+
     return ImageFont.truetype(os.path.join(FONT_DIR, name), size)
 
 
@@ -339,16 +347,16 @@ def main():
     print()
     print("Press Ctrl+C to exit.")
 
-    # ONE feh process
-    subprocess.run([
-        "feh",
-        "--fullscreen",
-        "--hide-pointer",
-        "--hide-menubar",
-        "--slideshow-delay", str(IMAGE_SECONDS),
-        "--reload", "1",
-        *images
-    ])
+    while True:
+        # ONE feh process
+        subprocess.run([
+            "feh",
+            "--fullscreen",
+            "--hide-pointer",
+            "--hide-menubar",
+            "--slideshow-delay", str(IMAGE_SECONDS),
+            *images
+        ]) 
 
 
 if __name__ == "__main__":
