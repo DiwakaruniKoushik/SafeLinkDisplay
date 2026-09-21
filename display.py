@@ -9,6 +9,13 @@ import requests
 from datetime import datetime
 from PIL import Image, ImageDraw, ImageFont
 
+
+def atomic_save(img, filename):
+    """Write to a temp file then rename, so readers never see a partial PNG."""
+    tmp = filename + ".tmp"
+    img.save(tmp)
+    os.replace(tmp, filename)
+
 DISPLAY_DIR = os.path.expanduser("~/SafeLinkDisplay/Images")
 SLIDES_DIR = "/tmp/safelink_slides"
 
@@ -102,7 +109,7 @@ def create_clock():
     center_text(draw, now.strftime("%B %d, %Y"), 740, font(50))
     center_text(draw, "TODAY", 120, font(40, True))
 
-    img.save(filename)
+    atomic_save(img, filename)
 
 
 # ---------------------------------------------------------
@@ -147,7 +154,7 @@ def create_weather():
     center_text(draw, weather_data["condition"], 550, font(65))
     center_text(draw, datetime.now().strftime("Updated %I:%M %p").lstrip("0"), 700, font(35))
 
-    img.save(filename)
+    atomic_save(img, filename)
 
 
 # ---------------------------------------------------------
@@ -228,7 +235,7 @@ def compose_frame():
     weather_img = weather_img.resize((COL_W, BOTTOM_H), Image.LANCZOS)
     canvas.paste(weather_img, (COL_W * 2, TOP_H))
 
-    canvas.save(os.path.join(SLIDES_DIR, "composite.png"))
+    atomic_save(canvas, os.path.join(SLIDES_DIR, "composite.png"))
 
 
 # ---------------------------------------------------------
