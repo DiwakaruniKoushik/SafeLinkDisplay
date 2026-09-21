@@ -9,8 +9,13 @@ import requests
 from datetime import datetime
 from PIL import Image, ImageDraw, ImageFont
 
-DISPLAY_DIR = os.path.expanduser("~/SafeLinkDisplay/Images")
+DISPLAY_DIR = os.path.expanduser("~/Images")
 SLIDES_DIR = "/tmp/safelink_slides"
+
+# So this works when launched over plain SSH (no manual `export DISPLAY=:0`
+# needed each session). Only takes effect if these aren't already set.
+os.environ.setdefault("DISPLAY", ":0")
+os.environ.setdefault("XAUTHORITY", os.path.expanduser("~/.Xauthority"))
 
 WIDTH = 1920
 HEIGHT = 1080
