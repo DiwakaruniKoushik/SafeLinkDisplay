@@ -282,7 +282,6 @@ def main():
             "feh",
             "--fullscreen",
             "--hide-pointer",
-            "--hide-menubar",
             "--reload", "1",
             composite_path
         ])
