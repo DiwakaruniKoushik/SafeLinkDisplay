@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 def atomic_save(img, filename):
     """Write to a temp file then rename, so readers never see a partial PNG."""
     tmp = filename + ".tmp"
-    img.save(tmp)
+    img.save(tmp, format="PNG")
     os.replace(tmp, filename)
 
 DISPLAY_DIR = os.path.expanduser("~/SafeLinkDisplay/Images")
