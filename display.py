@@ -20,6 +20,10 @@ def atomic_save(img, filename):
 DISPLAY_DIR = os.path.expanduser("~/SafeLinkDisplay/Images")
 SLIDES_DIR = "/tmp/safelink_slides"
 
+# Fixed logos for the top and bottom-left panels (no longer a rotating slideshow)
+TOP_LOGO_PATH = os.path.join(DISPLAY_DIR, "safe-link-logo-final.png")
+BL_LOGO_PATH = os.path.join(DISPLAY_DIR, "safelink_innovations_logo.jpg")
+
 # So this works when launched over plain SSH (no manual `export DISPLAY=:0`
 # needed each session). Only takes effect if these aren't already set.
 os.environ.setdefault("DISPLAY", ":0")
@@ -31,9 +35,6 @@ HEIGHT = 1080
 TOP_H = HEIGHT // 2
 BOTTOM_H = HEIGHT - TOP_H
 COL_W = WIDTH // 3
-
-# How long each top / bottom-left photo stays up before advancing
-IMAGE_SECONDS = 5
 
 # How often the composite frame is rebuilt on disk (controls clock smoothness)
 COMPOSE_SECONDS = 1
@@ -172,35 +173,6 @@ def create_weather():
 # IMAGE HELPERS
 # ---------------------------------------------------------
 
-def load_display_images():
-    images = []
-    if os.path.isdir(DISPLAY_DIR):
-        for file in sorted(os.listdir(DISPLAY_DIR)):
-            if file.lower().endswith((".jpg", ".jpeg", ".png")):
-                images.append(os.path.join(DISPLAY_DIR, file))
-    return images
-
-
-def fit_cover(img, target_w, target_h):
-    """Resize+crop img to exactly fill (target_w, target_h) without distorting it."""
-    src_w, src_h = img.size
-    src_ratio = src_w / src_h
-    target_ratio = target_w / target_h
-
-    if src_ratio > target_ratio:
-        new_h = target_h
-        new_w = int(new_h * src_ratio)
-    else:
-        new_w = target_w
-        new_h = int(new_w / src_ratio)
-
-    resized = img.resize((new_w, new_h), Image.LANCZOS)
-
-    left = (new_w - target_w) // 2
-    top = (new_h - target_h) // 2
-    return resized.crop((left, top, left + target_w, top + target_h))
-
-
 def fit_contain(img, target_w, target_h):
     """Resize img to fit entirely within (target_w, target_h), preserving aspect ratio (no cropping)."""
     src_w, src_h = img.size
@@ -221,11 +193,9 @@ def placeholder(text, w, h):
 # COMPOSITE FRAME
 # ---------------------------------------------------------
 
-# Cache decoded/resized photo tiles per slot so we only re-decode from disk
-# when the selected photo actually changes for that slot (photos rotate every
-# IMAGE_SECONDS, but compose_frame runs every COMPOSE_SECONDS) -- avoids
-# re-decoding large source photos every second, which was heavy enough to
-# OOM on the Pi.
+# Cache decoded/resized logo tiles per slot so they're only ever decoded once
+# (the logos are fixed, not a rotating slideshow) instead of every time
+# compose_frame runs every COMPOSE_SECONDS.
 _photo_tile_cache = {}
 
 
@@ -255,20 +225,19 @@ def load_photo_tile(slot_name, path, slot_w, slot_h, scale):
 
 
 def compose_frame():
-    images = load_display_images()
     canvas = Image.new("RGB", (WIDTH, HEIGHT), (0, 0, 0))
 
-    # --- Top half: Image 1 (on black, scaled to 80%)  /  Bottom-left third: Image 2 ---
-    if images:
-        n = len(images)
-        idx1 = int(time.time() // IMAGE_SECONDS) % n
-        idx2 = (idx1 + 1) % n
+    # --- Top half: SafeLink logo (on black, scaled to 80%) ---
+    try:
+        top_img = load_photo_tile("top", TOP_LOGO_PATH, WIDTH, TOP_H, 0.8)
+    except Exception:
+        top_img = placeholder("Logo not found", WIDTH, TOP_H)
 
-        top_img = load_photo_tile("top", images[idx1], WIDTH, TOP_H, 0.8)
-        bl_img = load_photo_tile("bl", images[idx2], COL_W, BOTTOM_H, 0.5)
-    else:
-        top_img = placeholder("No images found", WIDTH, TOP_H)
-        bl_img = placeholder("No images found", COL_W, BOTTOM_H)
+    # --- Bottom-left third: SafeLink Innovations logo (on black, scaled to 50%) ---
+    try:
+        bl_img = load_photo_tile("bl", BL_LOGO_PATH, COL_W, BOTTOM_H, 0.5)
+    except Exception:
+        bl_img = placeholder("Logo not found", COL_W, BOTTOM_H)
 
     canvas.paste(top_img, (0, 0))
     canvas.paste(bl_img, (0, TOP_H))
