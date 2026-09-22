@@ -71,7 +71,7 @@ def center_text(draw, text, y, f, fill="white", canvas_width=WIDTH):
 def create_clock():
     filename = os.path.join(SLIDES_DIR, "clock.png")
 
-    img = Image.new("RGB", (COL_W, BOTTOM_H), (5, 15, 25))
+    img = Image.new("RGB", (COL_W, BOTTOM_H), (0, 0, 0))
     draw = ImageDraw.Draw(img)
 
     now = datetime.now()
@@ -107,16 +107,17 @@ def create_clock():
     x = cx + int(math.cos(minute_angle) * 105)
     y = cy + int(math.sin(minute_angle) * 105)
     draw.line((cx, cy, x, y), fill="white", width=5)
-
+    """
     x = cx + int(math.cos(second_angle) * 118)
     y = cy + int(math.sin(second_angle) * 118)
     draw.line((cx, cy, x, y), fill="white", width=2)
-
+    """
     draw.ellipse((cx - 7, cy - 7, cx + 7, cy + 7), fill="white")
 
     center_text(draw, "TODAY", 8, font(22, True), canvas_width=COL_W)
 
-    time_text = now.strftime("%I:%M:%S %p").lstrip("0")
+    # time_text = now.strftime("%I:%M:%S %p").lstrip("0")
+    time_text = now.strftime("%I:%M %p").lstrip("0")
     center_text(draw, time_text, 345, font(46, True), canvas_width=COL_W)
     center_text(draw, now.strftime("%A"), 400, font(26, True), canvas_width=COL_W)
     center_text(draw, now.strftime("%B %d, %Y"), 435, font(20), canvas_width=COL_W)
@@ -157,7 +158,7 @@ def get_weather():
 def create_weather():
     filename = os.path.join(SLIDES_DIR, "weather.png")
 
-    img = Image.new("RGB", (COL_W, BOTTOM_H), (5, 15, 25))
+    img = Image.new("RGB", (COL_W, BOTTOM_H), (0, 0, 0))
     draw = ImageDraw.Draw(img)
 
     center_text(draw, "SEATTLE", 40, font(34, True), canvas_width=COL_W)
