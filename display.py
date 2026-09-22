@@ -217,6 +217,31 @@ TOP_H = HEIGHT // 2
 BOTTOM_H = HEIGHT - TOP_H
 COL_W = WIDTH // 3
 
+# Cache decoded/resized photo tiles per slot so we only re-decode from disk
+# when the selected photo actually changes for that slot (photos rotate every
+# IMAGE_SECONDS, but compose_frame runs every COMPOSE_SECONDS) -- avoids
+# re-decoding large source photos every second, which was heavy enough to
+# OOM on the Pi.
+_photo_tile_cache = {}
+
+
+def load_photo_tile(slot_name, path, slot_w, slot_h, scale):
+    cached = _photo_tile_cache.get(slot_name)
+    if cached is not None and cached[0] == path:
+        return cached[1]
+
+    tile = Image.new("RGB", (slot_w, slot_h), (0, 0, 0))
+    fitted = fit_contain(
+        Image.open(path).convert("RGB"),
+        int(slot_w * scale), int(slot_h * scale),
+    )
+    fx = (slot_w - fitted.width) // 2
+    fy = (slot_h - fitted.height) // 2
+    tile.paste(fitted, (fx, fy))
+
+    _photo_tile_cache[slot_name] = (path, tile)
+    return tile
+
 
 def compose_frame():
     images = load_display_images()
@@ -228,23 +253,8 @@ def compose_frame():
         idx1 = int(time.time() // IMAGE_SECONDS) % n
         idx2 = (idx1 + 1) % n
 
-        top_img = Image.new("RGB", (WIDTH, TOP_H), (0, 0, 0))
-        top_fitted = fit_contain(
-            Image.open(images[idx1]).convert("RGB"),
-            int(WIDTH * 0.8), int(TOP_H * 0.8),
-        )
-        tx = (WIDTH - top_fitted.width) // 2
-        ty = (TOP_H - top_fitted.height) // 2
-        top_img.paste(top_fitted, (tx, ty))
-
-        bl_img = Image.new("RGB", (COL_W, BOTTOM_H), (0, 0, 0))
-        bl_fitted = fit_contain(
-            Image.open(images[idx2]).convert("RGB"),
-            int(COL_W * 0.5), int(BOTTOM_H * 0.5),
-        )
-        blx = (COL_W - bl_fitted.width) // 2
-        bly = (BOTTOM_H - bl_fitted.height) // 2
-        bl_img.paste(bl_fitted, (blx, bly))
+        top_img = load_photo_tile("top", images[idx1], WIDTH, TOP_H, 0.8)
+        bl_img = load_photo_tile("bl", images[idx2], COL_W, BOTTOM_H, 0.5)
     else:
         top_img = placeholder("No images found", WIDTH, TOP_H)
         bl_img = placeholder("No images found", COL_W, BOTTOM_H)
