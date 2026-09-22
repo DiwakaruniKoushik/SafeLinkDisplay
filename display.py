@@ -68,9 +68,11 @@ def create_clock():
     now = datetime.now()
 
     cx = WIDTH // 2
-    cy = 500
-    radius = 300
+    cy = 380
+    radius = 260
 
+    # Analog face occupies the top portion (y ~120-640); the digital text
+    # block below starts at y=700, so the two never overlap.
     draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), outline="white", width=8)
 
     for hour in range(12):
@@ -89,25 +91,26 @@ def create_clock():
     minute_angle = math.radians((minute + second / 60) * 6 - 90)
     second_angle = math.radians(second * 6 - 90)
 
-    x = cx + int(math.cos(hour_angle) * 170)
-    y = cy + int(math.sin(hour_angle) * 170)
+    x = cx + int(math.cos(hour_angle) * 145)
+    y = cy + int(math.sin(hour_angle) * 145)
     draw.line((cx, cy, x, y), fill="white", width=18)
 
-    x = cx + int(math.cos(minute_angle) * 230)
-    y = cy + int(math.sin(minute_angle) * 230)
+    x = cx + int(math.cos(minute_angle) * 200)
+    y = cy + int(math.sin(minute_angle) * 200)
     draw.line((cx, cy, x, y), fill="white", width=12)
 
-    x = cx + int(math.cos(second_angle) * 250)
-    y = cy + int(math.sin(second_angle) * 250)
+    x = cx + int(math.cos(second_angle) * 215)
+    y = cy + int(math.sin(second_angle) * 215)
     draw.line((cx, cy, x, y), fill="white", width=5)
 
     draw.ellipse((cx - 15, cy - 15, cx + 15, cy + 15), fill="white")
 
+    center_text(draw, "TODAY", 30, font(40, True))
+
     time_text = now.strftime("%I:%M:%S %p").lstrip("0")
-    center_text(draw, time_text, 270, font(110, True))
-    center_text(draw, now.strftime("%A"), 650, font(65, True))
-    center_text(draw, now.strftime("%B %d, %Y"), 740, font(50))
-    center_text(draw, "TODAY", 120, font(40, True))
+    center_text(draw, time_text, 700, font(110, True))
+    center_text(draw, now.strftime("%A"), 860, font(60, True))
+    center_text(draw, now.strftime("%B %d, %Y"), 950, font(45))
 
     atomic_save(img, filename)
 
@@ -190,6 +193,15 @@ def fit_cover(img, target_w, target_h):
     return resized.crop((left, top, left + target_w, top + target_h))
 
 
+def fit_contain(img, target_w, target_h):
+    """Resize img to fit entirely within (target_w, target_h), preserving aspect ratio (no cropping)."""
+    src_w, src_h = img.size
+    scale = min(target_w / src_w, target_h / src_h)
+    new_w = max(1, int(src_w * scale))
+    new_h = max(1, int(src_h * scale))
+    return img.resize((new_w, new_h), Image.LANCZOS)
+
+
 def placeholder(text, w, h):
     img = Image.new("RGB", (w, h), (20, 20, 20))
     draw = ImageDraw.Draw(img)
@@ -210,14 +222,29 @@ def compose_frame():
     images = load_display_images()
     canvas = Image.new("RGB", (WIDTH, HEIGHT), (0, 0, 0))
 
-    # --- Top half: Image 1  /  Bottom-left third: Image 2 ---
+    # --- Top half: Image 1 (on black, scaled to 80%)  /  Bottom-left third: Image 2 ---
     if images:
         n = len(images)
         idx1 = int(time.time() // IMAGE_SECONDS) % n
         idx2 = (idx1 + 1) % n
 
-        top_img = fit_cover(Image.open(images[idx1]).convert("RGB"), WIDTH, TOP_H)
-        bl_img = fit_cover(Image.open(images[idx2]).convert("RGB"), COL_W, BOTTOM_H)
+        top_img = Image.new("RGB", (WIDTH, TOP_H), (0, 0, 0))
+        top_fitted = fit_contain(
+            Image.open(images[idx1]).convert("RGB"),
+            int(WIDTH * 0.8), int(TOP_H * 0.8),
+        )
+        tx = (WIDTH - top_fitted.width) // 2
+        ty = (TOP_H - top_fitted.height) // 2
+        top_img.paste(top_fitted, (tx, ty))
+
+        bl_img = Image.new("RGB", (COL_W, BOTTOM_H), (0, 0, 0))
+        bl_fitted = fit_contain(
+            Image.open(images[idx2]).convert("RGB"),
+            int(COL_W * 0.5), int(BOTTOM_H * 0.5),
+        )
+        blx = (COL_W - bl_fitted.width) // 2
+        bly = (BOTTOM_H - bl_fitted.height) // 2
+        bl_img.paste(bl_fitted, (blx, bly))
     else:
         top_img = placeholder("No images found", WIDTH, TOP_H)
         bl_img = placeholder("No images found", COL_W, BOTTOM_H)
@@ -244,20 +271,29 @@ def compose_frame():
 
 def clock_updater():
     while True:
-        create_clock()
+        try:
+            create_clock()
+        except Exception as e:
+            print("Clock update error:", e)
         time.sleep(1)
 
 
 def weather_updater():
     while True:
-        get_weather()
-        create_weather()
+        try:
+            get_weather()
+            create_weather()
+        except Exception as e:
+            print("Weather update error:", e)
         time.sleep(600)
 
 
 def compose_updater():
     while True:
-        compose_frame()
+        try:
+            compose_frame()
+        except Exception as e:
+            print("Compose error:", e)
         time.sleep(COMPOSE_SECONDS)
 
 
