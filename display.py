@@ -7,6 +7,7 @@ import threading
 import subprocess
 import requests
 from datetime import datetime
+from functools import lru_cache
 from PIL import Image, ImageDraw, ImageFont
 
 
@@ -27,6 +28,10 @@ os.environ.setdefault("XAUTHORITY", os.path.expanduser("~/.Xauthority"))
 WIDTH = 1920
 HEIGHT = 1080
 
+TOP_H = HEIGHT // 2
+BOTTOM_H = HEIGHT - TOP_H
+COL_W = WIDTH // 3
+
 # How long each top / bottom-left photo stays up before advancing
 IMAGE_SECONDS = 5
 
@@ -42,6 +47,7 @@ else:
     FONT_DIR = "/usr/share/fonts/truetype/dejavu"
 
 
+@lru_cache(maxsize=None)
 def font(size, bold=False):
     name = "arialbd.ttf" if bold else "arial.ttf"
     if os.name != "nt":
@@ -56,32 +62,34 @@ def center_text(draw, text, y, f, fill="white", canvas_width=WIDTH):
 
 
 # ---------------------------------------------------------
-# CLOCK  (still rendered full-size, then scaled down when composited)
+# CLOCK  (rendered directly at its final tile size -- COL_W x BOTTOM_H --
+# instead of a full 1920x1080 canvas, since that's ~6x more pixels/memory
+# than the tile it ends up composited into)
 # ---------------------------------------------------------
 
 def create_clock():
     filename = os.path.join(SLIDES_DIR, "clock.png")
 
-    img = Image.new("RGB", (WIDTH, HEIGHT), (5, 15, 25))
+    img = Image.new("RGB", (COL_W, BOTTOM_H), (5, 15, 25))
     draw = ImageDraw.Draw(img)
 
     now = datetime.now()
 
-    cx = WIDTH // 2
-    cy = 380
-    radius = 260
+    cx = COL_W // 2
+    cy = 190
+    radius = 140
 
-    # Analog face occupies the top portion (y ~120-640); the digital text
-    # block below starts at y=700, so the two never overlap.
-    draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), outline="white", width=8)
+    # Analog face occupies the top portion; the digital text block below
+    # starts well clear of the circle so the two never overlap.
+    draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), outline="white", width=5)
 
     for hour in range(12):
         angle = math.radians(hour * 30 - 90)
-        x1 = cx + int(math.cos(angle) * (radius - 30))
-        y1 = cy + int(math.sin(angle) * (radius - 30))
-        x2 = cx + int(math.cos(angle) * (radius - 5))
-        y2 = cy + int(math.sin(angle) * (radius - 5))
-        draw.line((x1, y1, x2, y2), fill="white", width=8)
+        x1 = cx + int(math.cos(angle) * (radius - 16))
+        y1 = cy + int(math.sin(angle) * (radius - 16))
+        x2 = cx + int(math.cos(angle) * (radius - 4))
+        y2 = cy + int(math.sin(angle) * (radius - 4))
+        draw.line((x1, y1, x2, y2), fill="white", width=4)
 
     hour = now.hour % 12
     minute = now.minute
@@ -91,32 +99,32 @@ def create_clock():
     minute_angle = math.radians((minute + second / 60) * 6 - 90)
     second_angle = math.radians(second * 6 - 90)
 
-    x = cx + int(math.cos(hour_angle) * 145)
-    y = cy + int(math.sin(hour_angle) * 145)
-    draw.line((cx, cy, x, y), fill="white", width=18)
+    x = cx + int(math.cos(hour_angle) * 75)
+    y = cy + int(math.sin(hour_angle) * 75)
+    draw.line((cx, cy, x, y), fill="white", width=8)
 
-    x = cx + int(math.cos(minute_angle) * 200)
-    y = cy + int(math.sin(minute_angle) * 200)
-    draw.line((cx, cy, x, y), fill="white", width=12)
-
-    x = cx + int(math.cos(second_angle) * 215)
-    y = cy + int(math.sin(second_angle) * 215)
+    x = cx + int(math.cos(minute_angle) * 105)
+    y = cy + int(math.sin(minute_angle) * 105)
     draw.line((cx, cy, x, y), fill="white", width=5)
 
-    draw.ellipse((cx - 15, cy - 15, cx + 15, cy + 15), fill="white")
+    x = cx + int(math.cos(second_angle) * 118)
+    y = cy + int(math.sin(second_angle) * 118)
+    draw.line((cx, cy, x, y), fill="white", width=2)
 
-    center_text(draw, "TODAY", 30, font(40, True))
+    draw.ellipse((cx - 7, cy - 7, cx + 7, cy + 7), fill="white")
+
+    center_text(draw, "TODAY", 8, font(22, True), canvas_width=COL_W)
 
     time_text = now.strftime("%I:%M:%S %p").lstrip("0")
-    center_text(draw, time_text, 700, font(110, True))
-    center_text(draw, now.strftime("%A"), 860, font(60, True))
-    center_text(draw, now.strftime("%B %d, %Y"), 950, font(45))
+    center_text(draw, time_text, 345, font(46, True), canvas_width=COL_W)
+    center_text(draw, now.strftime("%A"), 400, font(26, True), canvas_width=COL_W)
+    center_text(draw, now.strftime("%B %d, %Y"), 435, font(20), canvas_width=COL_W)
 
     atomic_save(img, filename)
 
 
 # ---------------------------------------------------------
-# WEATHER (still rendered full-size, then scaled down when composited)
+# WEATHER (rendered directly at its final tile size -- COL_W x BOTTOM_H)
 # ---------------------------------------------------------
 
 weather_data = {"temperature": "--", "unit": "F", "condition": "Loading weather..."}
@@ -148,14 +156,14 @@ def get_weather():
 def create_weather():
     filename = os.path.join(SLIDES_DIR, "weather.png")
 
-    img = Image.new("RGB", (WIDTH, HEIGHT), (5, 15, 25))
+    img = Image.new("RGB", (COL_W, BOTTOM_H), (5, 15, 25))
     draw = ImageDraw.Draw(img)
 
-    center_text(draw, "SEATTLE", 150, font(70, True))
+    center_text(draw, "SEATTLE", 40, font(34, True), canvas_width=COL_W)
     temp = f"{weather_data['temperature']}\u00b0{weather_data['unit']}"
-    center_text(draw, temp, 300, font(180, True))
-    center_text(draw, weather_data["condition"], 550, font(65))
-    center_text(draw, datetime.now().strftime("Updated %I:%M %p").lstrip("0"), 700, font(35))
+    center_text(draw, temp, 110, font(100, True), canvas_width=COL_W)
+    center_text(draw, weather_data["condition"], 250, font(28), canvas_width=COL_W)
+    center_text(draw, datetime.now().strftime("Updated %I:%M %p").lstrip("0"), 310, font(18), canvas_width=COL_W)
 
     atomic_save(img, filename)
 
@@ -213,10 +221,6 @@ def placeholder(text, w, h):
 # COMPOSITE FRAME
 # ---------------------------------------------------------
 
-TOP_H = HEIGHT // 2
-BOTTOM_H = HEIGHT - TOP_H
-COL_W = WIDTH // 3
-
 # Cache decoded/resized photo tiles per slot so we only re-decode from disk
 # when the selected photo actually changes for that slot (photos rotate every
 # IMAGE_SECONDS, but compose_frame runs every COMPOSE_SECONDS) -- avoids
@@ -230,11 +234,18 @@ def load_photo_tile(slot_name, path, slot_w, slot_h, scale):
     if cached is not None and cached[0] == path:
         return cached[1]
 
+    target_w = int(slot_w * scale)
+    target_h = int(slot_h * scale)
+
+    src = Image.open(path)
+    # Ask libjpeg to decode at a reduced scale directly (no-op for non-JPEG
+    # formats). A full-res phone photo can be ~36MB once decoded to raw
+    # pixels; draft mode avoids ever materializing that on a low-RAM Pi.
+    src.draft("RGB", (target_w, target_h))
+    src = src.convert("RGB")
+
     tile = Image.new("RGB", (slot_w, slot_h), (0, 0, 0))
-    fitted = fit_contain(
-        Image.open(path).convert("RGB"),
-        int(slot_w * scale), int(slot_h * scale),
-    )
+    fitted = fit_contain(src, target_w, target_h)
     fx = (slot_w - fitted.width) // 2
     fy = (slot_h - fitted.height) // 2
     tile.paste(fitted, (fx, fy))
@@ -262,14 +273,12 @@ def compose_frame():
     canvas.paste(top_img, (0, 0))
     canvas.paste(bl_img, (0, TOP_H))
 
-    # --- Bottom-middle third: Clock ---
+    # --- Bottom-middle third: Clock (already rendered at COL_W x BOTTOM_H) ---
     clock_img = Image.open(os.path.join(SLIDES_DIR, "clock.png")).convert("RGB")
-    clock_img = clock_img.resize((COL_W, BOTTOM_H), Image.LANCZOS)
     canvas.paste(clock_img, (COL_W, TOP_H))
 
-    # --- Bottom-right third: Weather ---
+    # --- Bottom-right third: Weather (already rendered at COL_W x BOTTOM_H) ---
     weather_img = Image.open(os.path.join(SLIDES_DIR, "weather.png")).convert("RGB")
-    weather_img = weather_img.resize((COL_W, BOTTOM_H), Image.LANCZOS)
     canvas.paste(weather_img, (COL_W * 2, TOP_H))
 
     atomic_save(canvas, os.path.join(SLIDES_DIR, "composite.png"))
