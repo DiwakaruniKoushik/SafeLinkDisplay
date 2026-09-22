@@ -209,10 +209,20 @@ def load_photo_tile(slot_name, path, slot_w, slot_h, scale):
 
     src = Image.open(path)
     # Ask libjpeg to decode at a reduced scale directly (no-op for non-JPEG
-    # formats). A full-res phone photo can be ~36MB once decoded to raw
+    # formats). A full-res photo can be tens of MB once decoded to raw
     # pixels; draft mode avoids ever materializing that on a low-RAM Pi.
     src.draft("RGB", (target_w, target_h))
-    src = src.convert("RGB")
+
+    if src.mode in ("RGBA", "LA", "P"):
+        src = src.convert("RGBA")
+        # Composite onto black ourselves -- a plain .convert("RGB") would
+        # just discard the alpha channel and expose whatever raw color sits
+        # under the "transparent" pixels (often white), not black.
+        opaque = Image.new("RGBA", src.size, (0, 0, 0, 255))
+        opaque.alpha_composite(src)
+        src = opaque.convert("RGB")
+    else:
+        src = src.convert("RGB")
 
     tile = Image.new("RGB", (slot_w, slot_h), (0, 0, 0))
     fitted = fit_contain(src, target_w, target_h)
