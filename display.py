@@ -261,6 +261,8 @@ def compose_frame():
     weather_img = Image.open(os.path.join(SLIDES_DIR, "weather.png")).convert("RGB")
     canvas.paste(weather_img, (COL_W * 2, TOP_H))
 
+    canvas = canvas.transpose(Image.ROTATE_180)
+
     atomic_save(canvas, os.path.join(SLIDES_DIR, "composite.png"))
 
 
